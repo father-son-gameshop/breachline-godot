@@ -4,6 +4,13 @@ extends Node3D
 ## One physics tick = one sim tick (60 Hz); rendering interpolates between ticks.
 
 const BASE_FOV := 75.0
+const MAX_HFOV := 120.0        # ultrawide screens: stop the sides stretching by capping the sideways field of view
+const ARMS_MODEL := "res://assets/models/arms_mixamo.scn"
+const ARMS_MODEL_ONE_HAND := "res://assets/models/arms_right_mixamo.scn"
+const EYE_HEIGHT := 1.68                  # the arms model's eyes are this far above its feet
+const ARMS_REST := Vector3(0.04, 0.10, 0.0)    # where the arms sit relative to the eyes when hip-firing
+const ARMS_ADS := Vector3(-0.08, 0.25, 0.0)    # and when aiming down the sights (right-click)
+const ARMS_PISTOL := Vector3(-0.14, 0.05, -0.05)   # added for pistols: one hand, so bring the right hand to the middle
 
 var map: GameMap
 var sim: Sim
@@ -17,11 +24,13 @@ var paused := false
 var _cam: Camera3D
 var _gun_holder: Node3D
 var _gun_node: Node3D
-var _grenade_in_hand: MeshInstance3D
+var _grenade_in_hand: Node3D
 var _muzzle: Node3D
 var _flash: OmniLight3D
 var _flash_mesh: MeshInstance3D
 var _gun_shown := ""
+var _fp_ap: AnimationPlayer
+var _fp_anim := ""
 var _soldiers: Dictionary = {}
 var _fx: Node3D
 var _drops: Dictionary = {}
@@ -46,6 +55,8 @@ var _fuse_ticks_played := {}
 
 
 func _ready() -> void:
+	if not OS.get_cmdline_args().has("--script") and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)   # the game fills the screen; F11 toggles (test scripts keep their small window)
 	map = GameMap.load_file("res://data/sandgate.json")
 	world = SandgateView.new()
 	add_child(world)
@@ -73,6 +84,7 @@ func _ready() -> void:
 	started = false
 	hud.show_menu(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await GunIcons.prerender(self)
 
 
 func _build_first_person() -> void:
@@ -95,15 +107,7 @@ func _build_first_person() -> void:
 	_flash_mesh.visible = false
 	_flash_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_gun_holder.add_child(_flash_mesh)
-	_grenade_in_hand = MeshInstance3D.new()
-	var gs := SphereMesh.new()
-	gs.radius = 0.045
-	gs.height = 0.09
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color(0.25, 0.3, 0.2)
-	gm.metallic = 0.4
-	gs.material = gm
-	_grenade_in_hand.mesh = gs
+	_grenade_in_hand = GunModel.grenade("frag")
 	_grenade_in_hand.position = Vector3(0.14, -0.14, -0.3)
 	_grenade_in_hand.visible = false
 	_cam.add_child(_grenade_in_hand)
@@ -162,6 +166,10 @@ func _ui_open() -> bool:
 # ---------- input ----------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).physical_keycode == KEY_F11:
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
 	if not started:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _ui_open():
@@ -416,7 +424,7 @@ func _process(delta: float) -> void:
 	for a in sim.all_actors():
 		var v: SoldierView = _soldiers[a.id]
 		var pos: Vector3 = _prev[a.id].lerp(_cur[a.id], alpha) if started and not paused else _cur[a.id]
-		v.refresh(pos, delta)
+		v.refresh(pos, delta, sim.tick - a.last_shot_tick < 12)
 		var show: bool = a.alive or (sim.tick - a.death_tick) < Tuning.ticks(Tuning.DEATH.body)
 		v.visible = show and a != viewed
 	_camera(viewed, alpha, delta)
@@ -455,7 +463,16 @@ func _camera(viewed: Actor, alpha: float, delta: float) -> void:
 	_cam.global_position += _cam.global_transform.basis * jitter
 	_cam.rotation = Vector3(pitch, yaw, 0.0)
 	var zoom := Weapons.zoom_of(viewed)
-	_cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(BASE_FOV) * 0.5) / zoom))
+	_cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(_base_fov()) * 0.5) / zoom))
+
+
+## The up-and-down field of view: BASE_FOV, lowered on very wide screens so the sideways view stays under MAX_HFOV.
+func _base_fov() -> float:
+	var size := get_viewport().get_visible_rect().size
+	var aspect := size.x / maxf(size.y, 1.0)
+	var half_v := tan(deg_to_rad(BASE_FOV) * 0.5)
+	var half_h := minf(half_v * aspect, tan(deg_to_rad(MAX_HFOV) * 0.5))
+	return rad_to_deg(2.0 * atan(half_h / aspect))
 
 
 func _first_person(viewed: Actor, delta: float) -> void:
@@ -466,20 +483,18 @@ func _first_person(viewed: Actor, delta: float) -> void:
 			_gun_node = null
 		_muzzle = null
 		if _gun_shown != "":
-			_gun_node = GunModel.build(Tuning.GUN_CLASS[_gun_shown], _gun_shown)
-			_gun_node.scale = Vector3.ONE * 0.82
-			_add_arms(_gun_node, Tuning.GUN_CLASS[_gun_shown])
+			_gun_node = _build_arms(_gun_shown)
 			_gun_holder.add_child(_gun_node)
-			_muzzle = _gun_node.get_node("Muzzle")
-			_flash.position = _gun_holder.position + _gun_node.position + _muzzle.position * 0.7
-			_flash_mesh.position = _gun_node.position + _muzzle.position
 	if _gun_node == null:
 		return
 	var holding_grenade := viewed.alive and viewed.grenade_fuse > 0
 	_grenade_in_hand.visible = holding_grenade
 	_gun_node.visible = viewed.alive and not holding_grenade and not Weapons.scope_shown(viewed)
-	var rest := Vector3(0.16, -0.19, -0.32)
-	var ads_pos := Vector3(0.0, -0.1, -0.28)
+	var since := sim.tick - viewed.last_shot_tick
+	_arms_play("reload" if viewed.reloading else ("fire" if since < 12 else "idle"))
+	var pistol: bool = Tuning.GUN_CLASS[viewed.weapon] == "pistol"
+	var rest := ARMS_REST + (ARMS_PISTOL if pistol else Vector3.ZERO)
+	var ads_pos := ARMS_ADS + (ARMS_PISTOL * 0.5 if pistol else Vector3.ZERO)
 	var pos := rest.lerp(ads_pos, viewed.ads_t)
 	var rot := Vector3.ZERO
 	var flat := Vector2(viewed.vel.x, viewed.vel.z).length()
@@ -490,63 +505,61 @@ func _first_person(viewed: Actor, delta: float) -> void:
 	if viewed.sprinting:
 		rot += Vector3(-0.35, 0.5, 0.1)
 		pos += Vector3(-0.03, -0.02, 0.0)
-	var since := sim.tick - viewed.last_shot_tick
 	if since < 12:
 		var k := exp(-float(since) / 3.0)
 		pos.z += 0.05 * k
 		rot.x += 0.05 * k
-	if viewed.reloading:
-		var total := maxi(1, Tuning.ticks(Tuning.GUNS[viewed.weapon].reload))
-		var prog := 1.0 - float(viewed.reload_ticks) / total
-		var dip := sin(clampf(prog, 0.0, 1.0) * PI)
-		pos.y -= 0.12 * dip
-		rot.x += 0.6 * dip
-		rot.z += 0.3 * dip
 	if viewed.switch_lock > 0:
 		var sw := float(viewed.switch_lock) / Tuning.ticks(Tuning.SWITCH_TIME)
 		pos.y -= 0.2 * sw
 	_gun_node.position = _gun_node.position.lerp(pos, minf(1.0, 18.0 * delta))
 	_gun_node.rotation = _gun_node.rotation.lerp(rot, minf(1.0, 18.0 * delta))
+	if _muzzle:
+		_flash.global_position = _muzzle.global_position
+		_flash_mesh.global_position = _muzzle.global_position
 
 
-## Sleeved forearms and gloves on the gun: the right hand on the grip, the left on the front (not on pistols).
-func _add_arms(gun: Node3D, gun_class: String) -> void:
-	var sleeve := StandardMaterial3D.new()
-	sleeve.albedo_color = Color(0.2, 0.25, 0.3)
-	sleeve.roughness = 0.9
-	var glove := StandardMaterial3D.new()
-	glove.albedo_color = Color(0.08, 0.08, 0.09)
-	glove.roughness = 0.8
-	var right_at := Vector3(0.0, -0.1, 0.02)
-	var left_at := Vector3(0.0, -0.06, -0.3)
-	match gun_class:
-		"pistol":
-			right_at = Vector3(0.0, -0.06, 0.0)
-		"shotgun", "sniper", "marksman":
-			left_at = Vector3(0.0, -0.05, -0.36)
-		"launcher":
-			right_at = Vector3(0.0, -0.11, -0.1)
-			left_at = Vector3(0.0, -0.1, -0.45)
-	for hand in [["R", right_at, 1.0], ["L", left_at, -1.0]]:
-		if hand[0] == "L" and gun_class == "pistol":
-			continue
-		var h := MeshInstance3D.new()
-		var hb := BoxMesh.new()
-		hb.size = Vector3(0.075, 0.07, 0.11)
-		hb.material = glove
-		h.mesh = hb
-		h.position = hand[1]
-		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gun.add_child(h)
-		var a := MeshInstance3D.new()
-		var ab := BoxMesh.new()
-		ab.size = Vector3(0.085, 0.085, 0.5)
-		ab.material = sleeve
-		a.mesh = ab
-		a.position = hand[1] + Vector3(0.12 * hand[2], -0.16, 0.3)
-		a.rotation = Vector3(-0.35, -0.38 * hand[2], 0.0)
-		a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gun.add_child(a)
+## First-person arms: the Mixamo arms mesh (same skeleton and animations as the soldiers) with the gun in the
+## right hand. The node sits at the eyes, so the kick and tilt swing the arms the way a head turn would.
+func _build_arms(gun_id: String) -> Node3D:
+	var pivot := Node3D.new()
+	if not ResourceLoader.exists(ARMS_MODEL):      # the Mixamo files are not in the public repo (see README): show just the gun
+		var bare := GunModel.build(Tuning.GUN_CLASS[gun_id], gun_id)
+		bare.position = Vector3(0.2, -0.2, -0.45)
+		pivot.add_child(bare)
+		_muzzle = bare.get_node("Muzzle")
+		_fp_ap = null
+		return pivot
+	var pistol: bool = Tuning.GUN_CLASS[gun_id] == "pistol"     # a pistol is held in one hand
+	var model: Node3D = (load(ARMS_MODEL_ONE_HAND if pistol else ARMS_MODEL) as PackedScene).instantiate()
+	model.rotation.y = PI                          # the model faces +Z; the camera looks along -Z
+	model.position = Vector3(0, -EYE_HEIGHT, 0)
+	pivot.add_child(model)
+	SoldierView.tint_team(model, true)
+	_fp_ap = AnimationPlayer.new()
+	model.add_child(_fp_ap)
+	_fp_ap.root_node = NodePath("..")
+	_fp_ap.add_animation_library("", load(SoldierView.ANIMS))
+	_fp_anim = ""
+	_arms_play("idle")
+	var skel: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var att := BoneAttachment3D.new()
+	att.bone_name = SoldierView.HAND
+	skel.add_child(att)
+	var g := GunModel.build(Tuning.GUN_CLASS[gun_id], gun_id)
+	g.basis = SoldierView.GUN_BASIS
+	g.position = SoldierView.GUN_POS
+	att.add_child(g)
+	_muzzle = g.get_node("Muzzle")
+	return pivot
+
+
+func _arms_play(anim: String) -> void:
+	if _fp_ap == null:
+		return
+	if anim != _fp_anim:
+		_fp_anim = anim
+		_fp_ap.play(anim, 0.12)
 
 
 func _sync_world_objects() -> void:
@@ -599,28 +612,21 @@ func _sync_world_objects() -> void:
 	for p in sim.projectiles:
 		seen_p[p.id] = true
 		if not _projs.has(p.id):
-			var mi2 := MeshInstance3D.new()
-			var shape: Mesh
-			var col := Color(0.25, 0.3, 0.2)
+			var node: Node3D
 			if p.kind == "missile":
+				var mi2 := MeshInstance3D.new()
 				var bx := BoxMesh.new()
 				bx.size = Vector3(0.1, 0.1, 0.5)
-				shape = bx
-				col = Color(0.3, 0.32, 0.25)
+				var m2 := StandardMaterial3D.new()
+				m2.albedo_color = Color(0.3, 0.32, 0.25)
+				m2.metallic = 0.4
+				bx.material = m2
+				mi2.mesh = bx
+				node = mi2
 			else:
-				var sp := SphereMesh.new()
-				sp.radius = 0.07 if p.kind == "frag" else 0.06
-				sp.height = sp.radius * 2.0
-				shape = sp
-				if p.kind == "smoke":
-					col = Color(0.6, 0.62, 0.65)
-			var m2 := StandardMaterial3D.new()
-			m2.albedo_color = col
-			m2.metallic = 0.4
-			shape.material = m2
-			mi2.mesh = shape
-			add_child(mi2)
-			_projs[p.id] = mi2
+				node = GunModel.grenade("smoke" if p.kind == "smoke" else "frag")
+			add_child(node)
+			_projs[p.id] = node
 		_projs[p.id].global_position = p.pos
 		if p.kind == "missile":
 			_projs[p.id].look_at(p.pos + p.vel, Vector3.UP)
@@ -633,29 +639,14 @@ func _sync_world_objects() -> void:
 	for c in sim.clouds:
 		seen_s[c.id] = true
 		if not _clouds.has(c.id):
-			var mi3 := MeshInstance3D.new()
-			var sp2 := SphereMesh.new()
-			sp2.radius = Tuning.SMOKE.radius
-			sp2.height = Tuning.SMOKE.radius * 2.0
-			sp2.radial_segments = 24
-			sp2.rings = 12
-			var m3 := StandardMaterial3D.new()
-			m3.albedo_color = Color(0.78, 0.78, 0.8, 0.97)
-			m3.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m3.cull_mode = BaseMaterial3D.CULL_DISABLED
-			m3.roughness = 1.0
-			sp2.material = m3
-			mi3.mesh = sp2
-			mi3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(mi3)
-			_clouds[c.id] = mi3
-		var node: MeshInstance3D = _clouds[c.id]
+			var cloud := SmokeCloud.new()
+			cloud.setup(Tuning.SMOKE.radius)
+			add_child(cloud)
+			_clouds[c.id] = cloud
+		var node: SmokeCloud = _clouds[c.id]
 		node.global_position = c.pos
 		var life_total := Tuning.ticks(Tuning.SMOKE.duration)
-		var age: int = life_total - c.ticksLeft
-		node.scale = Vector3.ONE * clampf(float(age) / 40.0, 0.2, 1.0)
-		var m4: StandardMaterial3D = (node.mesh as SphereMesh).material
-		m4.albedo_color.a = clampf(float(c.ticksLeft) / 150.0, 0.0, 0.97)
+		node.update_cloud(float(life_total - c.ticksLeft) / 60.0, float(c.ticksLeft) / 60.0)
 	for id in _clouds.keys():
 		if not seen_s.has(id):
 			_clouds[id].queue_free()

@@ -16,6 +16,10 @@ func _initialize() -> void:
 	for i in 20:
 		await process_frame
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	game.sim.rnd.money = 9000
+	game.sim.buy_gun("ak47")
+	for i in 30:
+		await process_frame
 	_save("g02_freeze_spawn")
 	game.hud.set_buy_visible(true)
 	game.sim.rnd.money = 4200

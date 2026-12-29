@@ -75,7 +75,7 @@ I stop after this step so you can judge it.
 
 ## 7. Parity with the web game (added 2026-12-29, owner: "go auto, make sure the features match the original web game")
 
-Source of truth: `/Users/haimengzhou/apps/breachline-gameplay-pass` (read only; its `specs/` win). The Godot game **ports its pure simulation** (`src/sim/`) to GDScript, so numbers and behaviour are the same, and draws it with Godot. Map: the web game's own Sandgate data (`maps/sandgate.json`, 244 boxes, 422 waypoints, 104 cover points, 10 pads), not a hand-made copy.
+Source of truth: the web game `breachline-gameplay-pass` (read only; its `specs/` win). The Godot game **ports its pure simulation** (`src/sim/`) to GDScript, so numbers and behaviour are the same, and draws it with Godot. Map: the web game's own Sandgate data (`maps/sandgate.json`, 244 boxes, 422 waypoints, 104 cover points, 10 pads), not a hand-made copy.
 
 **Carried over (decided: these fit a 5 v 5 round-based game on one map):**
 
@@ -126,3 +126,67 @@ What the pictures showed, and what we did about it:
 
 Assets added: `assets/textures/` (CC0 Poly Haven, copied from the web game's own `public/textures/world/`, listed in its CREDITS.md). Still made in code: gun and soldier models,
 icons, crate texture, all sounds.
+
+
+## 9. Real models pass (2026-12-29, owner: "UI quality too low; the soldiers and weapons do not look real")
+
+Finding: the box-built soldiers and guns were the weak point, not the HUD layout. Fix: CC0 3D models from Poly Pizza (each page says "Public Domain (CC0)"):
+
+| Thing | Model | Notes |
+|---|---|---|
+| Soldier | "SWAT" by Quaternius, rigged, 22 animations | tinted blue (team A) or dusty brown (team B); armed poses for all states (Idle_Gun_Pointing, Idle_Gun_Shoot, Run_Shoot), Death; the held gun is attached to the right wrist bone (axes measured, `tools/inspect_hand.gd`) |
+| 18 guns | Quaternius (M4, AK, AWP-style sniper, SMG, shotguns, bullpup), Pichuliru (SMGs, DMR, LMG-style rifles), CreativeTrio (pump shotgun, bazooka), SomeoneUnknown (Glock-style pistol) | each is normalised at load: real length by class, long axis along -Z, muzzle direction from the shape of the two ends (three wire-stock SMGs flipped by hand) |
+| Grenades | "Hand Grenade" (CreativeTrio) and "Grenade" (Quaternius) | in hand, in flight and as HUD icons |
+| HUD gun icons | rendered once at start-up from the models (flat silhouettes in an orthographic sub-viewport) | same silhouettes in the buy menu, ammo block, slot list and kill feed |
+
+Honest limit: these are stylised low-poly models. No free CC0 source has photorealistic guns or soldiers (those are paid or licensed); a closer-to-real look needs bought or commissioned models.
+Real-gun length and the stock/muzzle check are tested in `tests/models_test.gd`.
+
+
+## 10. Sound and smoke pass (2026-12-29, owner: "gunshot not correct, footstep not correct, smoke grenade effect not correct")
+
+What was wrong (read from the code): all sounds were synthesised from filtered noise plus a falling tone (22 kHz mono), so shots were soft thumps and steps were noise puffs; the smoke was one grey sphere that grew.
+
+| Thing | Change |
+|---|---|
+| Smoke look | many soft billboard puffs in a cloud (about 36), expanding out of the canister in ~1.5 s, slowly rolling, fading in the last 4 s; thinning near walls and near the camera. Cloud size and 18 s life stay the sim's numbers (sight blocking unchanged) |
+| Smoke sound | canister pop then a hiss that lasts about as long as the cloud builds |
+| Gunshots | real CC0 recordings per gun class (pistol, SMG, rifle, marksman, sniper, shotgun, LMG, launcher), each with a close shot and a quieter, duller distant version; echo tail added by a reverb bus |
+| Footsteps | real CC0 recordings for sand, stone and wood, 4+ variants each, random pitch +-6 %, no repeat twice in a row; louder when running, quieter when walking, crouched near silent |
+| Downloads | only after the owner approves the named files (CC0 only; BigSoundBank files are downloaded by hand) |
+
+Until the recordings are approved, the code-made sounds stay as the fallback. Checks: `tests/models_test.gd`-style test that every sound key loads, plus a screenshot of the smoke at 1 s, 5 s and 17 s.
+
+
+## 11. First-person view and crosshair (2026-12-29, owner: "no arms; the aim in the middle is too light, I cannot see it easily")
+
+| Thing | Change |
+|---|---|
+| Arms | gloved hands (right on the grip, left on the front, none on pistols) with dark sleeved forearms running down and back out of the bottom of the screen; drawn in code, no new assets. Check: `tools/arms_shot.gd` screenshots 7 guns |
+| Crosshair | deep green core (0, 0.4, 0.08), 4 px thick, 16 px arms, with a light outline so it shows on bright sand and in shadow; still opens with the gun's spread |
+| Known limit | the arms are simple tubes and spheres, not a modelled or animated arm; a real arm model would come with the Mixamo or bought-model pass |
+
+
+## 12. Mixamo soldier pass (2026-12-29, owner: soldiers and animations from Mixamo)
+
+| Thing | Change |
+|---|---|
+| Soldier | Mixamo "Swat Guy" (helmet, ear defenders, vest, camo; about 46,000 triangles, 65 bones), textures shrunk to 1024 px; team colour is a tint (cool blue-grey for team A, sandy tan for team B) |
+| Animations | 12 Mixamo rifle animations: aimed idle, walk, run, run left, run right, back-walk, crouch idle, crouch walk, fire, reload, jump, death. Hip travel is removed (the game moves the soldier); death and jump keep theirs |
+| Picking | by what the soldier does: airborne = jump; crouched = crouch walk or idle; moving = strafe / back-walk / walk / run by direction and speed; reloading = reload; else idle or fire |
+| Gun in hand | attached to the right-hand bone; axes measured with `tools/inspect_hand_mixamo.gd` (bone +Y = forward, +X = up) |
+| Files | `assets/models/soldier_mixamo.scn` (2 MB), `soldier_anims.res` (0.6 MB), `assets/textures/soldier/` (6 MB). The 330 MB of source FBX stay outside the project; `tools/build_mixamo.gd` rebuilds the game files |
+| Licence | Adobe's Mixamo FAQ lists video games as an allowed use, royalty-free; see `assets/models/CREDITS.md` |
+| Limits | the player's own first-person arms are still simple tubes; back-walk is a lowered-rifle pose; no hit-reaction animations; the old CC0 SWAT model is unused |
+
+
+## 13. First-person arms, P90 fix, full-screen (2026-12-29, owner: "game too small, some guns opposite in the hands, arms ugly")
+
+| Thing | Change |
+|---|---|
+| Screen | the owner's display is a 7680 x 2160 super-ultrawide (looks like 3840 x 1080), so the fixed 1600 x 900 window covered under half of it. The game now starts full-screen (not when run by test scripts), F11 toggles windowed, the interface scales with the screen (`canvas_items`, `expand`), and the sideways field of view is capped at 120 degrees so 32:9 does not stretch the edges |
+| Opposite gun | rendering all 18 guns side-on with a dot on the muzzle (`tools/gun_row.gd`) showed one wrong: the P90 (stock end was the muzzle). It was in the hand-flip list by mistake; removed |
+| Arms | the tubes are gone. First-person arms are the Mixamo character cut down to the arm triangles (`arms_mixamo.scn`; `arms_right_mixamo.scn` for pistols, which are one-handed), on the same skeleton and animations as the soldiers: aimed idle, fire kick, reload, with the gun in the right hand. Sleeves, gloves and fingers are real |
+| Gun in hand | turned 24 degrees toward the left hand (Mixamo's rifle pose is across the body) so the left hand meets the handguard; applies to soldiers too |
+| Checks | `tests/models_test.gd` (arms load, keep 15k / 7.5k triangles), `tools/arms_shot.gd` (7 guns plus aim-down-sights), `tools/gun_row.gd` (muzzle ends), `tools/soldier_guns.gd` |
+| Limits | the left hand does not wrap each gun exactly (one pose for all guns); no walk or run motion in the arms yet, only the code bob |

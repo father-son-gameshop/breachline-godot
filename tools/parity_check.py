@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Compares the tuning numbers of the Godot port (scripts/sim/tuning.gd) with the web game's src/sim/tuning.ts.
-Read-only on the web game. Run: python3 tools/parity_check.py   (exit 1 if any number differs)."""
+Read-only on the web game. Run: python3 tools/parity_check.py [path to the web game's tuning.ts]
+(default: ../breachline-gameplay-pass/src/sim/tuning.ts next to this repo; exit 1 if any number differs)."""
+import os
 import re
 import sys
 
-TS = "/Users/haimengzhou/apps/breachline-gameplay-pass/src/sim/tuning.ts"
-GD = "/Users/haimengzhou/apps/breachline-godot/scripts/sim/tuning.gd"
+HERE = os.path.dirname(os.path.abspath(__file__))
+TS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "breachline-gameplay-pass", "src", "sim", "tuning.ts")
+GD = os.path.join(HERE, "..", "scripts", "sim", "tuning.gd")
 ts = open(TS).read()
 gd = open(GD).read()
 

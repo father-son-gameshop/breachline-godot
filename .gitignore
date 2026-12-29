@@ -1,3 +1,9 @@
 .godot/
 build/
 shots/
+# Mixamo-derived files: Adobe allows them inside a game, not as loose files in a public repo (see README)
+assets/models/soldier_mixamo.scn
+assets/models/soldier_anims.res
+assets/models/arms_mixamo.scn
+assets/models/arms_right_mixamo.scn
+assets/textures/soldier/

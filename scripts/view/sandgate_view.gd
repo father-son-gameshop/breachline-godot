@@ -139,7 +139,7 @@ void fragment() {
 	wall *= 1.0 - low * 0.28;
 	vec3 top = texture(floor_tex, wpos.xz * 0.22).rgb;
 	float tl = dot(top, vec3(0.3, 0.59, 0.11));
-	top = vec3(tl) * vec3(1.25, 1.1, 0.86) * mix(0.8, 1.1, blotch);
+	top = vec3(tl) * vec3(0.98, 0.86, 0.68) * mix(0.8, 1.1, blotch);
 	float up = smoothstep(0.5, 0.8, wnormal.y);
 	ALBEDO = mix(wall, top, up);
 	ROUGHNESS = 0.95;

@@ -45,7 +45,126 @@ static func _tube(parent: Node3D, radius: float, length: float, pos: Vector3, co
 	return mi
 
 
+## Real length in metres by gun class (the models come in all sorts of scales).
+const LENGTH := {"pistol": 0.2, "smg": 0.5, "rifle": 0.86, "marksman": 0.95, "sniper": 1.2, "shotgun": 0.95, "lmg": 1.0, "launcher": 0.95}
+
+
+## Vertex bounds and centroid of a model in its own space (skinned or not).
+static func _measure(inst: Node3D) -> Dictionary:
+	var lo := Vector3(INF, INF, INF)
+	var hi := Vector3(-INF, -INF, -INF)
+	var sum := Vector3.ZERO
+	var count := 0
+	var pts := PackedVector3Array()
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var xf := Transform3D.IDENTITY
+		var n: Node = mi
+		while n != inst and n != null:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var m := (mi as MeshInstance3D).mesh
+		for i in m.get_surface_count():
+			var verts: PackedVector3Array = m.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var p := xf * v
+				lo = lo.min(p)
+				hi = hi.max(p)
+				sum += p
+				count += 1
+				pts.append(p)
+	return {"aabb": AABB(lo, hi - lo), "centroid": sum / maxf(count, 1), "points": pts}
+
+
+## +1 when the stock end (the taller, heavier end) of the long axis is at its high side, -1 when at its low side.
+static func _stock_side(st: Dictionary, axis: int) -> int:
+	var box: AABB = st.aabb
+	var a0: float = box.position[axis]
+	var len: float = box.size[axis]
+	var lo_min := INF
+	var lo_max := -INF
+	var hi_min := INF
+	var hi_max := -INF
+	for p in st.points:
+		var t: float = (p[axis] - a0) / maxf(len, 0.0001)
+		if t < 0.3:
+			lo_min = minf(lo_min, p.y)
+			lo_max = maxf(lo_max, p.y)
+		elif t > 0.7:
+			hi_min = minf(hi_min, p.y)
+			hi_max = maxf(hi_max, p.y)
+	return 1 if (hi_max - hi_min) > (lo_max - lo_min) else -1
+
+
+## A normalised gun from a CC0 model: real length, long axis along -Z with the muzzle toward -Z, grip near the origin.
+## Models whose wire stock fools the shape test: their direction is flipped by hand.
+const FLIP := ["hornet", "wren"]   # models whose stock/muzzle ends the automatic test gets backwards (checked in tools/gun_row.gd)
+
+
+static func _from_model(path: String, gun_class: String, gun_id: String = "") -> Node3D:
+	var inst: Node3D = (load(path) as PackedScene).instantiate()
+	var st := _measure(inst)
+	var box: AABB = st.aabb
+	var c: Vector3 = st.centroid
+	var mid := box.get_center()
+	var axis := box.get_longest_axis_index()
+	var rot_y := 0.0
+	var stock := _stock_side(st, axis)
+	if FLIP.has(gun_id):
+		stock = -stock
+	if axis == 0:
+		rot_y = PI * 0.5 if stock < 0 else -PI * 0.5          # stock behind (+Z), muzzle toward -Z
+	elif axis == 2:
+		rot_y = 0.0 if stock > 0 else PI
+	var length: float = LENGTH.get(gun_class, 0.8)
+	var k := length / maxf(box.size[axis], 0.0001)
+	var wrap := Node3D.new()
+	wrap.add_child(inst)
+	var roll := 0.0
+	if axis == 2 and box.size.y < box.size.x * 0.5:
+		roll = PI * 0.5                                        # modelled lying on its side
+		mid = Vector3(mid.y, -mid.x, mid.z)
+	inst.rotation = Vector3(0, rot_y, roll)
+	inst.scale = Vector3.ONE * k
+	inst.position = -(Basis.from_euler(Vector3(0, rot_y, 0)) * (mid * k)) + Vector3(0, 0, -length * 0.3)
+	var mz := Node3D.new()
+	mz.name = "Muzzle"
+	mz.position = Vector3(0, box.size.y * k * 0.15, -length * 0.8)
+	wrap.add_child(mz)
+	for m in inst.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return wrap
+
+
+## The real grenade models ("frag" or "smoke"), sized in metres.
+static func grenade(kind: String) -> Node3D:
+	var path := "res://assets/models/grenade_%s.glb" % kind
+	var inst: Node3D = (load(path) as PackedScene).instantiate()
+	var st := _measure(inst)
+	var box: AABB = st.aabb
+	var h := 0.2 if kind == "frag" else 0.2
+	var k := h / maxf(box.size.y, 0.0001)
+	var wrap := Node3D.new()
+	wrap.add_child(inst)
+	inst.scale = Vector3.ONE * k
+	inst.position = -box.get_center() * k
+	if kind == "smoke":
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.55, 0.57, 0.6)
+			m.metallic = 0.5
+			m.roughness = 0.5
+			(mi as MeshInstance3D).material_override = m
+	return wrap
+
+
 static func build(gun_class: String, gun_id: String = "") -> Node3D:
+	var path := "res://assets/models/gun_%s.glb" % gun_id
+	if gun_id != "" and ResourceLoader.exists(path):
+		return _from_model(path, gun_class, gun_id)
+	return _boxes(gun_class, gun_id)
+
+
+static func _boxes(gun_class: String, gun_id: String) -> Node3D:
 	var g := Node3D.new()
 	var muzzle_z := -0.68
 	match gun_class:

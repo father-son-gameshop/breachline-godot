@@ -88,13 +88,52 @@ static func _make() -> Dictionary:
 	b["shot_sniper"] = [_wav(_with_crack(_synth(1.0, 5.0, 1.0, 0.5, 60.0, 1.0, 0.6, 84), 84))]
 	b["shot_lmg"] = [_wav(_with_crack(_synth(0.35, 12.0, 1.0, 0.65, 80.0, 0.8, 0.5, 85), 85))]
 	b["shot_launcher"] = [_wav(_synth(0.8, 5.5, 0.9, 0.25, 55.0, 1.0, 0.4, 86))]
-	b["smoke"] = _wav(_synth(0.4, 8.0, 0.8, 0.35, 90.0, 0.4, 0.3, 87))
+	# Smoke: canister pop, then a hiss that swells while the cloud builds and dies away.
+	var sm := _synth(3.0, 1.1, 0.3, 0.55, 0.0, 0.0, 0.0, 87)
+	for i in sm.size():
+		sm[i] *= minf(1.0, float(i) / (0.35 * RATE))
+	_mix_into(sm, _synth(0.25, 14.0, 0.9, 0.2, 85.0, 0.9, 0.5, 96), 0.0)
+	b["smoke"] = _wav(sm)
 	b["pickup"] = _wav(_synth(0.14, 28.0, 0.15, 0.6, 520.0, 0.6, -0.8, 88))
 	b["buy"] = _wav(_synth(0.16, 20.0, 0.1, 0.5, 700.0, 0.5, 0.0, 89))
 	b["beep"] = _wav(_synth(0.22, 5.0, 0.0, 0.0, 880.0, 0.55, 0.0, 90))
 	b["tick"] = _wav(_synth(0.05, 60.0, 0.2, 0.6, 1200.0, 0.4, 0.0, 91))
 	b["ding"] = _wav(_synth(0.28, 12.0, 0.0, 0.0, 1500.0, 0.5, 0.0, 94))
+	_use_recordings(b)
 	return b
+
+
+## Replaces the code-made sounds with the CC0 recordings in assets/sounds/ (see CREDITS.md) where the files exist.
+static func _use_recordings(b: Dictionary) -> void:
+	for cls in ["pistol", "smg", "rifle", "marksman", "sniper", "shotgun", "lmg", "launcher"]:
+		var shots := _load_numbered("res://assets/sounds/shot_%s_%%d.wav" % cls)
+		if not shots.is_empty():
+			b["shot_" + cls] = shots
+	var hiss := _load_numbered("res://assets/sounds/smoke_hiss_%d.wav", 1)
+	if not hiss.is_empty():
+		b["smoke"] = hiss
+	var sand: Array = []
+	var stone: Array = []
+	for side in ["L", "R"]:
+		sand.append_array(_load_numbered("res://assets/sounds/steps/sand_%s%%d.ogg" % side, 1))
+		stone.append_array(_load_numbered("res://assets/sounds/steps/stone_%s%%d.ogg" % side, 1))
+	var wood := _load_numbered("res://assets/sounds/steps/wood_%d.ogg", 1)
+	if not sand.is_empty():
+		b["step_sand"] = sand
+	if not stone.is_empty():
+		b["step_stone"] = stone
+	if not wood.is_empty():
+		b["step_wood"] = wood
+
+
+## Loads path_pattern with 0, 1, 2 ... until a number is missing. (Not a folder listing: that differs in exported games.)
+static func _load_numbered(path_pattern: String, first: int = 0) -> Array:
+	var out: Array = []
+	var n := first
+	while ResourceLoader.exists(path_pattern % n):
+		out.append(load(path_pattern % n))
+		n += 1
+	return out
 
 
 static func _with_crack(s: PackedFloat32Array, seed_value: int) -> PackedFloat32Array:
@@ -102,10 +141,19 @@ static func _with_crack(s: PackedFloat32Array, seed_value: int) -> PackedFloat32
 	return s
 
 
+static var _last: Dictionary = {}
+
+
+## One sound for the key; never the same clip twice in a row when there is a choice.
 static func pick(key: String) -> AudioStream:
 	var v: Variant = bank()[key]
 	if v is Array:
-		return (v as Array).pick_random()
+		var arr: Array = v
+		var s: AudioStream = arr.pick_random()
+		if arr.size() > 1 and s == _last.get(key):
+			s = arr[(arr.find(s) + 1) % arr.size()]
+		_last[key] = s
+		return s
 	return v
 
 

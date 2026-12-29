@@ -567,8 +567,13 @@ func _build_crosshair() -> void:
 	_root.add_child(center)
 	for i in 4:
 		var r := ColorRect.new()
-		r.color = Color(0.5, 1.0, 0.55, 0.92)
+		r.color = Color(0.0, 0.4, 0.08, 1.0)   # deep green core, light outline: visible on bright sand and in shadow
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var edge := ColorRect.new()
+		edge.color = Color(1, 1, 1, 0.85)
+		edge.show_behind_parent = true
+		edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.add_child(edge)
 		center.add_child(r)
 		_cross.append(r)
 	_hitmark = _label("╳", 40)
@@ -867,14 +872,18 @@ func update(sim: Sim, viewed: Actor, view_yaw: float, delta: float) -> void:
 	# crosshair
 	var spread := Weapons.spread_rad(viewed)
 	var gap := 4.0 + spread * 400.0
-	_cross[0].position = Vector2(-gap - 10, -1)
-	_cross[0].size = Vector2(10, 2)
-	_cross[1].position = Vector2(gap, -1)
-	_cross[1].size = Vector2(10, 2)
-	_cross[2].position = Vector2(-1, -gap - 10)
-	_cross[2].size = Vector2(2, 10)
-	_cross[3].position = Vector2(-1, gap)
-	_cross[3].size = Vector2(2, 10)
+	_cross[0].position = Vector2(-gap - 16, -2)
+	_cross[0].size = Vector2(16, 4)
+	_cross[1].position = Vector2(gap, -2)
+	_cross[1].size = Vector2(16, 4)
+	_cross[2].position = Vector2(-2, -gap - 16)
+	_cross[2].size = Vector2(4, 16)
+	_cross[3].position = Vector2(-2, gap)
+	_cross[3].size = Vector2(4, 16)
+	for c in _cross:
+		var edge: ColorRect = c.get_child(0)
+		edge.position = Vector2(-1.5, -1.5)
+		edge.size = c.size + Vector2(3, 3)
 	var scoped := Weapons.scope_shown(viewed)
 	_scope.visible = scoped
 	for c in _cross:

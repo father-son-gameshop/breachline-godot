@@ -22,6 +22,13 @@ static func shape_for(gun_id: String) -> Array:
 
 ## Draws the silhouette of a gun scaled into `rect` (keeps the 100 : 40 proportion, centred).
 static func draw(ci: CanvasItem, rect: Rect2, gun_id: String, color: Color) -> void:
+	if GunIcons.tex.has(gun_id):
+		var t: Texture2D = GunIcons.tex[gun_id]
+		var ts := t.get_size()
+		var f := minf(rect.size.x / ts.x, rect.size.y / ts.y)
+		var sz := ts * f
+		ci.draw_texture_rect(t, Rect2(rect.position + (rect.size - sz) * 0.5, sz), false, color)
+		return
 	var k := minf(rect.size.x / 100.0, rect.size.y / 40.0)
 	var origin := rect.position + (rect.size - Vector2(100, 40) * k) * 0.5
 	var shape := shape_for(gun_id)
@@ -41,6 +48,13 @@ static func draw(ci: CanvasItem, rect: Rect2, gun_id: String, color: Color) -> v
 
 ## A round grenade icon: frag (with a lever) or smoke (a can).
 static func draw_grenade(ci: CanvasItem, centre: Vector2, size: float, smoke: bool, color: Color) -> void:
+	var key := "smoke" if smoke else "frag"
+	if GunIcons.tex.has(key):
+		var t: Texture2D = GunIcons.tex[key]
+		var f := size * 1.3 / maxf(t.get_size().x, t.get_size().y)
+		var sz := t.get_size() * f
+		ci.draw_texture_rect(t, Rect2(centre - sz * 0.5, sz), false, color)
+		return
 	if smoke:
 		ci.draw_rect(Rect2(centre - Vector2(size * 0.28, size * 0.42), Vector2(size * 0.56, size * 0.84)), color)
 		ci.draw_rect(Rect2(centre - Vector2(size * 0.18, size * 0.56), Vector2(size * 0.36, size * 0.14)), color)
