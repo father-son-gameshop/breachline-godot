@@ -13,6 +13,7 @@ var _sand: StandardMaterial3D
 var _crate: StandardMaterial3D
 var _dark_wood: StandardMaterial3D
 var _rust: StandardMaterial3D
+var centre := Vector3.ZERO      # where the mountain ring is centred
 
 
 func build() -> void:
@@ -227,7 +228,7 @@ func _environment() -> void:
 	sun.light_color = Color(1.0, 0.93, 0.80)
 	sun.light_energy = 1.35
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 90.0
+	sun.directional_shadow_max_distance = 120.0
 	sun.light_angular_distance = 0.6
 	add_child(sun)
 
@@ -435,7 +436,7 @@ func _mountains() -> void:
 		var dist := rng.randf_range(230.0, 320.0)
 		var h := rng.randf_range(110.0, 200.0)
 		var r := rng.randf_range(90.0, 150.0)
-		var origin := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
+		var origin := centre + Vector3(cos(ang) * dist, 0, sin(ang) * dist)
 		var yaw := rng.randf_range(0, 360)
 		# a sandy foot, a rocky peak, and a smaller shoulder so the outline is not one triangle
 		_cone(origin, r, 2.0, h * 0.45, base, yaw)
