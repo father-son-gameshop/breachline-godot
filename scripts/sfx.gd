@@ -80,7 +80,26 @@ static func _make() -> Dictionary:
 	b["hurt"] = _wav(_synth(0.2, 20.0, 0.5, 0.3, 160.0, 0.6, 0.4, 73))
 	b["bounce"] = _wav(_synth(0.12, 38.0, 0.5, 0.4, 140.0, 0.6, 0.2, 74))
 	b["boom"] = _wav(_synth(1.8, 3.2, 1.0, 0.12, 48.0, 0.9, 0.3, 75))
+	b["shot_rifle"] = shots
+	b["shot_marksman"] = [_wav(_with_crack(_synth(0.6, 8.0, 1.0, 0.6, 75.0, 0.9, 0.5, 80), 80))]
+	b["shot_pistol"] = [_wav(_with_crack(_synth(0.26, 18.0, 1.0, 0.8, 130.0, 0.6, 0.5, 81), 81))]
+	b["shot_smg"] = [_wav(_with_crack(_synth(0.2, 22.0, 1.0, 0.85, 110.0, 0.5, 0.4, 82), 82)), _wav(_with_crack(_synth(0.2, 22.0, 1.0, 0.85, 115.0, 0.5, 0.4, 92), 93))]
+	b["shot_shotgun"] = [_wav(_with_crack(_synth(0.55, 9.0, 1.0, 0.55, 70.0, 0.9, 0.5, 83), 83))]
+	b["shot_sniper"] = [_wav(_with_crack(_synth(1.0, 5.0, 1.0, 0.5, 60.0, 1.0, 0.6, 84), 84))]
+	b["shot_lmg"] = [_wav(_with_crack(_synth(0.35, 12.0, 1.0, 0.65, 80.0, 0.8, 0.5, 85), 85))]
+	b["shot_launcher"] = [_wav(_synth(0.8, 5.5, 0.9, 0.25, 55.0, 1.0, 0.4, 86))]
+	b["smoke"] = _wav(_synth(0.4, 8.0, 0.8, 0.35, 90.0, 0.4, 0.3, 87))
+	b["pickup"] = _wav(_synth(0.14, 28.0, 0.15, 0.6, 520.0, 0.6, -0.8, 88))
+	b["buy"] = _wav(_synth(0.16, 20.0, 0.1, 0.5, 700.0, 0.5, 0.0, 89))
+	b["beep"] = _wav(_synth(0.22, 5.0, 0.0, 0.0, 880.0, 0.55, 0.0, 90))
+	b["tick"] = _wav(_synth(0.05, 60.0, 0.2, 0.6, 1200.0, 0.4, 0.0, 91))
+	b["ding"] = _wav(_synth(0.28, 12.0, 0.0, 0.0, 1500.0, 0.5, 0.0, 94))
 	return b
+
+
+static func _with_crack(s: PackedFloat32Array, seed_value: int) -> PackedFloat32Array:
+	_mix_into(s, _synth(0.06, 60.0, 1.0, 0.95, 0.0, 0.0, 0.0, seed_value + 100), 0.0)
+	return s
 
 
 static func pick(key: String) -> AudioStream:
@@ -88,6 +107,10 @@ static func pick(key: String) -> AudioStream:
 	if v is Array:
 		return (v as Array).pick_random()
 	return v
+
+
+static func shot_of(gun_class: String) -> AudioStream:
+	return pick("shot_" + gun_class)
 
 
 static func step_for(surface: String) -> AudioStream:
