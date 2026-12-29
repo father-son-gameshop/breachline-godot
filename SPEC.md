@@ -1,4 +1,4 @@
-# Breachline Godot — spec (draft, waiting for the owner's yes)
+# Breachline Godot — spec (v2: step 1 approved; "go auto" 2026-12-29 = build the full game)
 
 Written 2026-12-29. A downloadable Mac game, built with Godot 4. Own game, own map, own sounds.
 Words in **[default]** are my choice, not yours. Change any of them and I will update this file first.
@@ -69,3 +69,33 @@ I stop after this step so you can judge it.
 2. OK to install Godot with `brew install --cask godot`?
 3. Downloads for textures and sounds: not now (I make placeholders), asked later when I name the files.
 4. The Mac export needs the Godot export templates (about 1 GB). Not needed until the "downloadable" step; I ask then.
+
+
+---
+
+## 7. Parity with the web game (added 2026-12-29, owner: "go auto, make sure the features match the original web game")
+
+Source of truth: `/Users/haimengzhou/apps/breachline-gameplay-pass` (read only; its `specs/` win). The Godot game **ports its pure simulation** (`src/sim/`) to GDScript, so numbers and behaviour are the same, and draws it with Godot. Map: the web game's own Sandgate data (`maps/sandgate.json`, 244 boxes, 422 waypoints, 104 cover points, 10 pads), not a hand-made copy.
+
+**Carried over (decided: these fit a 5 v 5 round-based game on one map):**
+
+| Area | What | Web source |
+|---|---|---|
+| Movement | walk 4.5, sprint toggle 6.5, crouch 2.2, ADS walk 2.7, slide, jump (7.1 m/s, apex 1.26 m), step-up 0.35 m, AABB collision | movement.ts, BL-5..8 |
+| Body | 0.6 x 1.8 m, eye 1.65 (crouch 1.05); head top 0.25 m x4, body x1, limbs x0.75 | BL-20 |
+| Health | 100, regenerates after 4 s, full in 2 s; armour 100 at every spawn (wear 0.5, per-gun `pen`) | BL-21, BL-119 |
+| Guns | all 18 guns of `GUNS` (rifles, SMGs, shotguns, snipers, LMGs, pistols, Petrel launcher): falloff damage, fire rate, magazine, reserve, reload, shell-by-shell shotguns, semi-auto | BL-16..19, BL-125..131 |
+| Aim | hip spread, ADS (zoom, scope overlay on Longwatch / Harrier / AWP / AUG), air spread x3, spray patterns, recoil recovery | BL-22, BL-23, BL-76..80, BL-121 |
+| Grenades | frag (150 centre, 12 m, 2.5 s fuse, hold G to cook, release to throw) and smoke (H; blocks bot sight, 18 s) | BL-55, BL-201 |
+| Guns on the ground | dead soldier's gun, E takes it, 30 s | BL-207 |
+| Rounds | first to 8, 105 s, 10 s freeze, 3 s pause, elimination, no respawn | BL-213..216 |
+| Money | 800 start, kill 300, win 3250, loss 1400 +500/loss up to 2900, cap 16000; buy menu B with the 17 for-sale guns at the approved prices, within 8 m of an own pad, freeze + 15 s | BL-190..195, 215, 216 |
+| Dead player | watches a living teammate, click for the next | BL-217 |
+| Bots | 4 friendly + 5 enemy bots; ROAM / ENGAGE / SEEK / RETREAT; waypoint A*, cover points, 110 degree view cone, hearing 40 m, reaction and aim error by difficulty (recruit / regular / veteran), bursts, swap / reload rules, smoke blocks sight | BL-31..39, BL-177..182 |
+| HUD | health and armour bars with damage / regen cues, ammo, grenade count and fuse, crosshair that follows spread, hitmarker and kill marker, damage arcs, kill feed, round score and timer, scoreboard (Tab), radar | BL-25..29, 46, 47, 77, 96, 183 |
+| Feel | muzzle flash, tracers, bullet holes, camera kick, blood on a hit (no gore), step sounds, per-gun shot and reload sounds | BL-27, 28, 69, 112..116, 184 |
+| Ammo | a gun with nothing left is refilled after 20 s; crates dropped by killed enemy bots (+500 reserve, max 8) | BL-132, 133 |
+
+**Not carried over (decided: they do not fit one 5 v 5 round map, or the owner said no):** the other four maps (Ridgeline, Longshore, Saltworks, Foundry); Team Deathmatch and Control modes; killstreaks (Echo Ping, Barrage, Drone), XP, levels and unlocks; attachments; animals; bodyguards (owner said no); the loadout screen (buying replaces it); online play. Any of these can be added on request.
+
+**Order of work:** (1) port sim + Sandgate data, headless bot-vs-bot test; (2) draw map, soldiers, first-person guns; (3) HUD, buy menu, scoreboard, spectate, radar; (4) sound and feel; (5) parity check against the web game's own test numbers.
