@@ -315,14 +315,14 @@ func _events(evs: Array) -> void:
 				Sfx.play_at(self, Sfx.pick("pickup"), e.pos, -2.0, 6.0, 40.0)
 			"pickup":
 				Sfx.play_ui(self, Sfx.pick("pickup"), -2.0)
-				hud.banner("+ ammo")
+				hud.banner("+ AMMO", Hud.ACCENT)
 				_banner_t = 1.0
 			"refill":
-				hud.banner("Ammo refilled")
+				hud.banner("AMMO REFILLED", Hud.ACCENT)
 				_banner_t = 1.5
 			"round_end":
 				var won: bool = e.winner == me.team
-				hud.banner("ROUND WON" if won else ("ROUND DRAWN" if e.winner == "draw" else "ROUND LOST"))
+				hud.banner("ROUND WON" if won else ("ROUND DRAWN" if e.winner == "draw" else "ROUND LOST"), Hud.GREEN if won else Hud.RED)
 				_banner_t = 2.8
 			"match_end":
 				var won2: bool = e.winner == me.team
@@ -345,7 +345,7 @@ func _events(evs: Array) -> void:
 		Fx.tracer(_fx, from, end)
 	if sim.rnd.freeze == 0 and _last_freeze > 0:
 		Sfx.play_ui(self, Sfx.pick("beep"), -6.0)
-		hud.banner("ROUND %d" % sim.rnd.n)
+		hud.banner("ROUND %d" % sim.rnd.n, Hud.ACCENT)
 		_banner_t = 1.5
 	_last_freeze = sim.rnd.freeze
 
@@ -377,13 +377,11 @@ func _on_hit(e: Dictionary) -> void:
 func _on_kill(e: Dictionary) -> void:
 	var killer := sim.actor_by_id(e.actorId) if e.has("actorId") else null
 	var victim := sim.actor_by_id(e.targetId)
-	var wname: String = Tuning.GUN_NAMES.get(e.weapon, e.weapon.capitalize())
-	var kname := killer.name if killer else "?"
-	var text := "%s  [%s]  %s" % [kname, wname, victim.name]
-	if killer and killer.id == victim.id:
-		text = "%s  [%s]  (self)" % [victim.name, wname]
-	hud.feed_line(text, killer != null and killer.id == sim.player.id)
-	if killer and killer.id == sim.player.id and victim.team != sim.player.team:
+	var kname := killer.name if killer else victim.name
+	var kteam := killer.team if killer else victim.team
+	var mine := killer != null and killer.id == sim.player.id
+	hud.feed_kill(kname, kteam, victim.name, victim.team, e.weapon, e.get("zone", "") == "head", mine)
+	if mine and victim.team != sim.player.team:
 		hud.kill_marker()
 		Sfx.play_ui(self, Sfx.pick("ding"), -3.0)
 
@@ -469,6 +467,8 @@ func _first_person(viewed: Actor, delta: float) -> void:
 		_muzzle = null
 		if _gun_shown != "":
 			_gun_node = GunModel.build(Tuning.GUN_CLASS[_gun_shown], _gun_shown)
+			_gun_node.scale = Vector3.ONE * 0.82
+			_add_arms(_gun_node, Tuning.GUN_CLASS[_gun_shown])
 			_gun_holder.add_child(_gun_node)
 			_muzzle = _gun_node.get_node("Muzzle")
 			_flash.position = _gun_holder.position + _gun_node.position + _muzzle.position * 0.7
@@ -507,6 +507,46 @@ func _first_person(viewed: Actor, delta: float) -> void:
 		pos.y -= 0.2 * sw
 	_gun_node.position = _gun_node.position.lerp(pos, minf(1.0, 18.0 * delta))
 	_gun_node.rotation = _gun_node.rotation.lerp(rot, minf(1.0, 18.0 * delta))
+
+
+## Sleeved forearms and gloves on the gun: the right hand on the grip, the left on the front (not on pistols).
+func _add_arms(gun: Node3D, gun_class: String) -> void:
+	var sleeve := StandardMaterial3D.new()
+	sleeve.albedo_color = Color(0.2, 0.25, 0.3)
+	sleeve.roughness = 0.9
+	var glove := StandardMaterial3D.new()
+	glove.albedo_color = Color(0.08, 0.08, 0.09)
+	glove.roughness = 0.8
+	var right_at := Vector3(0.0, -0.1, 0.02)
+	var left_at := Vector3(0.0, -0.06, -0.3)
+	match gun_class:
+		"pistol":
+			right_at = Vector3(0.0, -0.06, 0.0)
+		"shotgun", "sniper", "marksman":
+			left_at = Vector3(0.0, -0.05, -0.36)
+		"launcher":
+			right_at = Vector3(0.0, -0.11, -0.1)
+			left_at = Vector3(0.0, -0.1, -0.45)
+	for hand in [["R", right_at, 1.0], ["L", left_at, -1.0]]:
+		if hand[0] == "L" and gun_class == "pistol":
+			continue
+		var h := MeshInstance3D.new()
+		var hb := BoxMesh.new()
+		hb.size = Vector3(0.075, 0.07, 0.11)
+		hb.material = glove
+		h.mesh = hb
+		h.position = hand[1]
+		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gun.add_child(h)
+		var a := MeshInstance3D.new()
+		var ab := BoxMesh.new()
+		ab.size = Vector3(0.085, 0.085, 0.5)
+		ab.material = sleeve
+		a.mesh = ab
+		a.position = hand[1] + Vector3(0.12 * hand[2], -0.16, 0.3)
+		a.rotation = Vector3(-0.35, -0.38 * hand[2], 0.0)
+		a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gun.add_child(a)
 
 
 func _sync_world_objects() -> void:

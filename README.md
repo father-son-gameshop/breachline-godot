@@ -9,7 +9,7 @@ Plan and rules: [SPEC.md](./SPEC.md) (the spec wins).
 
 ```
 godot --path /Users/haimengzhou/apps/breachline-godot          # from the project
-bash tools/make_mac_app.sh                                      # builds build/Breachline.app (double-click it)
+bash tools/make_mac_app.sh v2                                   # builds build/Breachline-v2.app (double-click it)
 ```
 Pick the enemy's skill in the menu. You are on team A with 4 bots against 5.
 
@@ -53,4 +53,5 @@ After adding a new `class_name` script run `godot --headless --path . --import` 
 `gun_model`, `hud`. `scripts/game.gd` ties them together. `data/sandgate.json` is the web game's map data.
 `scripts/map_b.gd`, `player.gd`, `enemy.gd`, `grenade.gd`, `rules.gd`, `main.gd` and `tests/run_tests.gd` are step 1 (the hand-made
 B site) and are kept for now; `map_b.gd` also supplies the look helpers that `sandgate_view.gd` extends.
-No outside assets: textures and sounds are made in code (placeholders). Only CC0 assets will be added, each listed in a CREDITS file.
+Assets: CC0 Poly Haven photo textures and a photographed sky in `assets/textures/` (listed in its CREDITS.md); everything else (gun and soldier models,
+icons, crate texture, sounds) is made in code. Real Counter-Strike / Dust2 pictures were looked at for reference only (kept outside the project) and are not used.

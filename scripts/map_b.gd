@@ -9,7 +9,7 @@ const WALL_H := 5.0
 
 var _stone: Material
 var _wood: StandardMaterial3D
-var _sand: StandardMaterial3D
+var _sand: Material
 var _crate: StandardMaterial3D
 var _dark_wood: StandardMaterial3D
 var _rust: StandardMaterial3D

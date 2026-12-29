@@ -45,12 +45,11 @@ func _initialize() -> void:
 	game.sim.player.grenades = 3
 	await _at(Vector3(44.5, 1.2, 58.0), 0.0, 0.0, "g09_again")
 	# scoreboard and death view
-	game.hud._score_panel.visible = true
-	game.hud._score_text.text = game.hud._score_bbcode(game.sim)
-	for i in 4:
+	Input.action_press("scoreboard")
+	for i in 6:
 		await process_frame
 	_save("g10_scoreboard")
-	game.hud._score_panel.visible = false
+	Input.action_release("scoreboard")
 	game.sim.player.hp = 0.0
 	game.sim.player.alive = false
 	game.sim.player.death_tick = game.sim.tick

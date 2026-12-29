@@ -18,13 +18,13 @@ func setup(a: Actor) -> void:
 	_model = Node3D.new()
 	add_child(_model)
 	var friendly := a.team == "A"
-	var cloth := Color(0.36, 0.42, 0.5) if friendly else Color(0.30, 0.33, 0.27)
+	var cloth := Color(0.27, 0.32, 0.38) if friendly else Color(0.30, 0.33, 0.27)
 	var vest := Color(0.16, 0.22, 0.32) if friendly else Color(0.13, 0.14, 0.12)
-	var band := Color(0.2, 0.45, 0.9) if friendly else Color(0.85, 0.25, 0.18)
+	var band := Color(0.25, 0.5, 0.95) if friendly else Color(0.85, 0.25, 0.18)
 	var skin := Color(0.72, 0.52, 0.4)
 	_caps(_model, 0.24, 0.72, Vector3(0, 1.2, 0), cloth, Vector3(1.0, 1.0, 0.72))
 	_caps(_model, 0.26, 0.46, Vector3(0, 1.28, 0), vest, Vector3(1.0, 1.0, 0.8))
-	_caps(_model, 0.07, 0.2, Vector3(-0.31, 1.38, 0), band)                                   # team band on the left arm
+	_caps(_model, 0.065, 0.14, Vector3(-0.31, 1.4, 0), band)                                   # team band on the left arm
 	for x in [-0.12, 0.12]:
 		var leg := Node3D.new()
 		leg.position = Vector3(x, 0.88, 0)

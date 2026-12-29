@@ -99,3 +99,30 @@ Source of truth: `/Users/haimengzhou/apps/breachline-gameplay-pass` (read only; 
 **Not carried over (decided: they do not fit one 5 v 5 round map, or the owner said no):** the other four maps (Ridgeline, Longshore, Saltworks, Foundry); Team Deathmatch and Control modes; killstreaks (Echo Ping, Barrage, Drone), XP, levels and unlocks; attachments; animals; bodyguards (owner said no); the loadout screen (buying replaces it); online play. Any of these can be added on request.
 
 **Order of work:** (1) port sim + Sandgate data, headless bot-vs-bot test; (2) draw map, soldiers, first-person guns; (3) HUD, buy menu, scoreboard, spectate, radar; (4) sound and feel; (5) parity check against the web game's own test numbers.
+
+
+---
+
+## 8. Look and UI pass (2026-12-29, owner: "check the Dust map images, make the UI look closer to the real game, download resources to understand image and UI quality")
+
+Reference pictures (Dust2 in CS 1.6, CS:Source and CS:GO; the CS buy menu, scoreboard, kill feed and HUD) were downloaded from the Counter-Strike wiki into a scratch
+folder **outside the project, for looking only**. Nothing from them is in the game: no textures, icons, fonts, names or layouts are copied; the shapes below are our own.
+
+What the pictures showed, and what we did about it:
+
+| Reference showed | Our change |
+|---|---|
+| Smooth plaster walls with faint stone courses, wall caps with merlons, arched doors | CC0 plaster photo, tinted tan; faint block courses; caps and merlons on the 6 m houses; dark plank doors (the map data has no arches) |
+| Sandy ground in patches, grey paving in courtyards | sand colour patches with the cracked-earth photo as faint relief and normal map; worn-concrete photo on raised floors |
+| Pale hazy blue sky with clouds, warm soft light | CC0 photographed sky; softer, lower sun; fog; filmic tone map; slight desaturation |
+| Palms, domes, distant town, rocky hills | skyline of 46 blocky buildings with blue domes, 22 palms behind the walls, a noisy ridge ring |
+| Condensed bold type, dark glass panels, pale-blue icons | system condensed font (DIN Condensed first), dark translucent panels, pale-blue gun silhouettes drawn in code |
+| Score bar with team scores, timer and alive pips | top bar: team A score, round and timer, team B score, five alive pips each |
+| Circular radar top-left | clipped circular radar top-left (range by held gun, as the web game) |
+| Health, armour, money bottom-left; gun icon and ammo bottom-right | health and armour block with icons and bars, money with +/- pop-ups, ammo block with gun icon and grenade counts |
+| Kill feed rows with a gun icon between the names | dark rows: killer, gun icon, headshot mark, victim; team colours; red outline for your kills |
+| Buy menu in numbered columns of gun tiles, "Buy time remaining", money, key hints | five columns (Pistols, Mid-tier, Rifles, Snipers, Heavy); keys 1-5 then 1-5, or click |
+| Scoreboard as a table with big team score circles | the same: two team blocks, big round-score circles, K / A / D, your row highlighted, dead rows dimmed |
+
+Assets added: `assets/textures/` (CC0 Poly Haven, copied from the web game's own `public/textures/world/`, listed in its CREDITS.md). Still made in code: gun and soldier models,
+icons, crate texture, all sounds.
